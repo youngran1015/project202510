@@ -1,15 +1,27 @@
 """
 Silver Safe Mat Network System - Main Application
 IoT Monitoring Dashboard for Elderly Living Alone (65+)
-Streamlit Cloud Compatible Version
+Streamlit Cloud Compatible Version - 기존 코드 통합
 """
 
 import streamlit as st
 import sys
 import os
 
-# Add the dashboard directory to the Python path for Streamlit Cloud
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dashboard'))
+# streamlit_app.py의 디렉토리 이동 로직 적용
+current_dir = os.path.dirname(os.path.abspath(__file__))
+dashboard_dir = os.path.join(current_dir, 'dashboard')
+
+# dashboard 디렉토리 존재 확인
+if not os.path.exists(dashboard_dir):
+    st.error("❌ Error: dashboard directory not found!")
+    st.stop()
+
+# dashboard 디렉토리로 작업 디렉토리 변경
+os.chdir(dashboard_dir)
+
+# Python path에 modules 추가
+sys.path.insert(0, os.getcwd())
 
 # Page configuration
 st.set_page_config(
@@ -22,19 +34,11 @@ st.set_page_config(
 def main():
     """Main application function"""
     
-    # Import modules (after setting up the path)
+    # Import colors (필수 모듈)
     try:
-        from modules.colors import COLORS, REGIONS, REGION_NAMES_EN
-        from modules.data_analyzer import SensorDataAnalyzer
-        from modules.page_national import show_national_overview
-        # TODO: 나중에 추가할 모듈들
-        # from modules.page_regional import show_regional_details  
-        # from modules.page_individual import show_individual_monitor
-        # from modules.page_priority import show_priority_elderly
-        # from modules.page_sensor import show_sensor_management
+        from modules.colors import COLORS
     except ImportError as e:
-        st.error(f"Module import error: {e}")
-        st.error("Please ensure all required modules are in the modules/ directory")
+        st.error(f"Critical error: colors module not found - {e}")
         st.stop()
     
     # Custom CSS styling
@@ -96,51 +100,140 @@ def main():
     st.sidebar.markdown(f"""
     <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid {COLORS['accent']};">
         <h1 style="color: {COLORS['accent']}; margin: 0; font-size: 24px;">🏠 Silver Safe Mat Network</h1>
-        <p style="color: {COLORS['sidebar_text']}; margin: 5px 0 0 0; font-size: 14px;">IoT Monitoring System</p>
+        <p style="color: #FFFFFF; margin: 5px 0 0 0; font-size: 14px;">IoT Monitoring System</p>
     </div>
     """, unsafe_allow_html=True)
     
-    # Navigation menu (임시로 1개만)
-    menu_items = [
-        "🗺️ National Overview"
-        # TODO: 모듈 완성되면 추가
-        # "📊 Regional Details", 
-        # "👤 Individual Monitor",
-        # "🚨 Priority Elderly",
-        # "⚙️ Sensor Management"
-    ]
+    # 기본 페이지 설정
+    if 'current_page' not in st.session_state:
+        st.session_state.current_page = "national"
     
+    # Navigation menu (독립적인 버튼들)
     st.sidebar.markdown("### 📋 Navigation")
-    selected_menu = st.sidebar.selectbox(
-        "Select Page",
-        menu_items,
-        key="main_navigation"
-    )
     
-    # Initialize data analyzer in session state
-    if 'analyzer' not in st.session_state:
-        st.session_state.analyzer = SensorDataAnalyzer()
+    # 각 페이지 모듈 가용성 체크
+    available_pages = {
+        "national": False,
+        "regional": False,
+        "individual": False,
+        "priority": False,
+        "sensor": False
+    }
     
-    # Page routing (임시로 1개만)
-    if selected_menu == "🗺️ National Overview":
-        show_national_overview()
-    # TODO: 모듈 완성되면 주석 해제
-    # elif selected_menu == "📊 Regional Details":
-    #     show_regional_details()
-    # elif selected_menu == "👤 Individual Monitor":
-    #     show_individual_monitor()
-    # elif selected_menu == "🚨 Priority Elderly":
-    #     show_priority_elderly()
-    # elif selected_menu == "⚙️ Sensor Management":
-    #     show_sensor_management()
+    # National Overview 체크
+    try:
+        from modules.page_national import show_national_overview
+        available_pages["national"] = True
+    except ImportError:
+        pass
+    
+    # Regional Details 체크
+    try:
+        from modules.page_regional import render_regional_page
+        available_pages["regional"] = True
+    except ImportError:
+        pass
+    
+    # Priority Elderly 체크
+    try:
+        from modules.page_priority import render_priority_page
+        available_pages["priority"] = True
+    except ImportError:
+        pass
+    
+    # Individual Monitor 체크
+    try:
+        from modules.page_individual import render_individual_page
+        available_pages["individual"] = True
+    except ImportError:
+        pass
+    
+    # Sensor Management 체크
+    try:
+        from modules.page_sensor import render_sensor_page
+        available_pages["sensor"] = True
+    except ImportError:
+        pass
+    
+    # 버튼으로 페이지 선택 (가용한 것만 활성화)
+    if available_pages["national"]:
+        if st.sidebar.button("🗺️ National Overview", use_container_width=True):
+            st.session_state.current_page = "national"
+    else:
+        st.sidebar.button("🗺️ National Overview (Unavailable)", use_container_width=True, disabled=True)
+    
+    if available_pages["regional"]:
+        if st.sidebar.button("📊 Regional Details", use_container_width=True):
+            st.session_state.current_page = "regional"
+    else:
+        st.sidebar.button("📊 Regional Details (Unavailable)", use_container_width=True, disabled=True)
+    
+    if available_pages["priority"]:
+        if st.sidebar.button("🚨 Priority Elderly", use_container_width=True):
+            st.session_state.current_page = "priority"
+    else:
+        st.sidebar.button("🚨 Priority Elderly (Unavailable)", use_container_width=True, disabled=True)
+    
+    if available_pages["individual"]:
+        if st.sidebar.button("👤 Individual Monitor", use_container_width=True):
+            st.session_state.current_page = "individual"
+    else:
+        st.sidebar.button("👤 Individual Monitor (Coming Soon)", use_container_width=True, disabled=True)
+    
+    # Sensor Management 버튼
+    if available_pages["sensor"]:
+        if st.sidebar.button("⚙️ Sensor Management", use_container_width=True):
+            st.session_state.current_page = "sensor"
+    else:
+        st.sidebar.button("⚙️ Sensor Management (Coming Soon)", use_container_width=True, disabled=True)
+    
+    # Page routing with error handling
+    try:
+        if st.session_state.current_page == "national" and available_pages["national"]:
+            from modules.page_national import show_national_overview
+            show_national_overview()
+        
+        elif st.session_state.current_page == "regional" and available_pages["regional"]:
+            from modules.page_regional import render_regional_page
+            render_regional_page()
+        
+        elif st.session_state.current_page == "priority" and available_pages["priority"]:
+            from modules.page_priority import render_priority_page
+            render_priority_page()
+        
+        elif st.session_state.current_page == "individual" and available_pages["individual"]:
+            from modules.page_individual import render_individual_page
+            render_individual_page()
+        
+        # Sensor Management 페이지
+        elif st.session_state.current_page == "sensor" and available_pages["sensor"]:
+            from modules.page_sensor import render_sensor_page
+            render_sensor_page()
+        
+        else:
+            st.error("⚠️ Selected page is not available")
+            st.info("Please select another page from the sidebar")
+    
+    except Exception as e:
+        st.error(f"❌ Error loading page: {str(e)}")
+        st.info("This page encountered an error but other pages should work normally")
+        
+        # 에러 상세 정보 (디버깅용)
+        with st.expander("🔍 Error Details (for debugging)"):
+            st.code(str(e))
+            import traceback
+            st.code(traceback.format_exc())
     
     # Sidebar footer
     st.sidebar.markdown("---")
-    st.sidebar.markdown("""
+    st.sidebar.markdown(f"""
     <div style="text-align: center; color: #9CA3AF; font-size: 12px;">
         <p>Silver Safe Mat Network System</p>
         <p>IoT Monitoring Dashboard for Elderly</p>
         <p style="margin-top: 10px;">© 2025 All Rights Reserved</p>
+        <p style="margin-top: 10px; color: {'#28A745' if sum(available_pages.values()) >= 3 else '#FFC107'};">
+            ✓ {sum(available_pages.values())}/5 modules loaded
+        </p>
     </div>
     """, unsafe_allow_html=True)
 
